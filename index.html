@@ -195,6 +195,37 @@
       return {role:m.role, content:m.content};
     })];
   }
+
+  // GPT-style chat models use their tokenizer template. Older/base language
+  // models often have no template, so give them a simple text transcript.
+  function buildPlainPrompt() {
+    const recent = messages.slice(-4);
+    const lines = recent.map(m => {
+      const role = m.role === 'assistant' ? 'Assistant' : 'User';
+      const content = m.content || (m.image ? '[Image attached]' : '');
+      return role + ': ' + content;
+    });
+    return lines.join('\\n') + (lines.length ? '\\n' : '') + 'Assistant:';
+  }
+
+  function removeEchoedPrompt(text, prompt) {
+    if (typeof text !== 'string' || !prompt) return text;
+    if (text.startsWith(prompt)) return text.slice(prompt.length).replace(/^\\s+/, '');
+    // Some pipelines normalize whitespace while decoding the prompt.
+    const normalizedPrompt = prompt.trimEnd();
+    if (normalizedPrompt && text.startsWith(normalizedPrompt)) {
+      return text.slice(normalizedPrompt.length).replace(/^\\s+/, '');
+    }
+    return text;
+  }
+
+  function getGeneratedText(output) {
+    const last = Array.isArray(output) ? output[output.length - 1] : output;
+    let generated = last?.generated_text;
+    if (Array.isArray(generated)) generated = generated.at(-1)?.content;
+    if (typeof generated !== 'string') generated = generated == null ? '' : JSON.stringify(generated);
+    return generated;
+  }
   function rafWriter(target) {
     let raw = '', queued = false;
     const flush = () => { queued = false; target.textContent = cleanThinking(raw); scrollBottom(); };
@@ -228,13 +259,28 @@
           }
         }
       });
-      const output = await generator(buildMessages(), {max_new_tokens:512, do_sample:true, temperature:.7, top_p:.9, streamer});
+      const hasChatTemplate = typeof tokenizer?.chat_template === 'string'
+        ? tokenizer.chat_template.trim().length > 0
+        : !!tokenizer?.chat_template;
+      const plainPrompt = hasChatTemplate ? null : buildPlainPrompt();
+      const modelInput = hasChatTemplate ? buildMessages() : plainPrompt;
+      const generationOptions = {
+        max_new_tokens:512, do_sample:true, temperature:.7, top_p:.9,
+        streamer
+      };
+      if (!hasChatTemplate) {
+        generationOptions.stop_strings = ["\\nUser:", "User:"];
+      }
+      const output = await generator(modelInput, generationOptions);
       let answer = writer.finish();
       if (!answer && output) {
-        const last = Array.isArray(output) ? output[output.length-1] : output;
-        answer = last?.generated_text?.at?.(-1)?.content || last?.generated_text || '';
-        if (typeof answer !== 'string') answer = JSON.stringify(answer);
-        target.textContent = cleanThinking(answer);
+        answer = getGeneratedText(output);
+        // Only strip a prompt echo when the pipeline returned full text.
+        if (!hasChatTemplate && generationOptions.return_full_text !== false) {
+          answer = removeEchoedPrompt(answer, plainPrompt);
+        }
+        answer = cleanThinking(answer);
+        target.textContent = answer;
       }
       messages.push({role:'assistant', content:answer});
       const elapsed = (performance.now()-start)/1000;
