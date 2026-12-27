@@ -51,11 +51,12 @@
   <section class="controls">
     <div>
       <div class="model-row">
+        <label for="modelSelect" class="subtitle" style="grid-column:1/-1">Model library · search and select a model, then press Download</label>
         <select id="modelSelect" aria-label="Choose a model"><option value="">Loading model list…</option></select>
-        <button id="loadBtn" class="primary">Load</button>
+        <button id="loadBtn" class="primary">Download</button>
       </div>
       <div class="search-row" style="margin-top:7px">
-        <input id="modelSearch" type="search" placeholder="Filter models…" aria-label="Filter models">
+        <input id="modelSearch" type="search" placeholder="Search available models…" aria-label="Search available models">
         <input id="customModel" type="text" placeholder="Custom HF model ID" aria-label="Custom Hugging Face model ID">
       </div>
     </div>
