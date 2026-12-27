@@ -275,7 +275,9 @@
         // Tokenize the transcript directly and call the underlying model.
         plainPrompt = buildPlainPrompt();
         const inputs = tokenizer(plainPrompt, { add_special_tokens:true });
-        const inputLength = inputs.input_ids.dims.at(-1);
+        if (!inputs?.input_ids) {
+          throw new Error('Tokenizer did not return input_ids for this model. Check that its tokenizer files are compatible with Transformers.js.');
+        }
         output = await generator.model.generate(inputs.input_ids, {
           max_new_tokens:512, do_sample:true, temperature:.7, top_p:.9, streamer
         });
