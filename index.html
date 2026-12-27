@@ -205,16 +205,16 @@
       const content = m.content || (m.image ? '[Image attached]' : '');
       return role + ': ' + content;
     });
-    return lines.join('\\n') + (lines.length ? '\\n' : '') + 'Assistant:';
+    return lines.join('\n') + (lines.length ? '\n' : '') + 'Assistant:';
   }
 
   function removeEchoedPrompt(text, prompt) {
     if (typeof text !== 'string' || !prompt) return text;
-    if (text.startsWith(prompt)) return text.slice(prompt.length).replace(/^\\s+/, '');
+    if (text.startsWith(prompt)) return text.slice(prompt.length).replace(/^\s+/, '');
     // Some pipelines normalize whitespace while decoding the prompt.
     const normalizedPrompt = prompt.trimEnd();
     if (normalizedPrompt && text.startsWith(normalizedPrompt)) {
-      return text.slice(normalizedPrompt.length).replace(/^\\s+/, '');
+      return text.slice(normalizedPrompt.length).replace(/^\s+/, '');
     }
     return text;
   }
@@ -269,7 +269,7 @@
         streamer
       };
       if (!hasChatTemplate) {
-        generationOptions.stop_strings = ["\\nUser:", "User:"];
+        generationOptions.stop_strings = ["\nUser:", "User:"];
       }
       const output = await generator(modelInput, generationOptions);
       let answer = writer.finish();
