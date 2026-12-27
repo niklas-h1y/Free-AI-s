@@ -1,0 +1,24 @@
+# Browser-ready ONNX models for Transformers.js 4.3.2
+# Format: task | model_id | display_label
+# Ordered roughly from smallest/mobile-friendly to larger/desktop-class.
+# Model IDs below have Transformers.js usage instructions and ONNX weights in their Hugging Face repositories.
+# Text models
+text-generation | onnx-community/SmolLM2-135M-Instruct-ONNX-MHA | SmolLM2 Instruct · 135M · tiny
+text-generation | onnx-community/SmolLM2-135M-Instruct-ONNX-GQA | SmolLM2 Instruct · 135M · tiny (GQA)
+text-generation | onnx-community/SmolLM2-360M-ONNX | SmolLM2 · 360M · mobile
+text-generation | onnx-community/Qwen2.5-0.5B-Instruct | Qwen2.5 Instruct · 0.5B · mobile
+text-generation | onnx-community/Qwen3-0.6B-ONNX | Qwen3 · 0.6B · mobile
+text-generation | onnx-community/Llama-3.2-1B-Instruct-ONNX | Llama 3.2 Instruct · 1B
+text-generation | onnx-community/Llama-3.2-1B | Llama 3.2 · 1B · base
+text-generation | onnx-community/TinyLlama-1.1B-Chat-v1.0-ONNX | TinyLlama Chat · 1.1B
+text-generation | onnx-community/Qwen2.5-1.5B-Instruct | Qwen2.5 Instruct · 1.5B
+text-generation | onnx-community/Qwen2.5-0.5B-Instruct-ONNX-MHA | Qwen2.5 Instruct · 0.5B · MHA
+text-generation | onnx-community/SmolLM2-135M-Instruct-ONNX | SmolLM2 Instruct · 135M · standard ONNX
+text-generation | onnx-community/Qwen3-0.6B-Instruct-ONNX | Qwen3 Instruct · 0.6B
+# Image + text models (select an image after loading one of these)
+image-text-to-text | HuggingFaceTB/SmolVLM-256M-Instruct | SmolVLM · 256M · vision
+image-text-to-text | HuggingFaceTB/SmolVLM-500M-Instruct | SmolVLM · 500M · vision
+image-text-to-text | onnx-community/Florence-2-base | Florence-2 Base · vision
+image-text-to-text | onnx-community/Florence-2-large-ft | Florence-2 Large · vision
+image-text-to-text | onnx-community/Qwen2-VL-2B-Instruct | Qwen2-VL · 2B · vision
+image-text-to-text | onnx-community/nanoLLaVA-1.5 | nanoLLaVA · 1.5B · vision
