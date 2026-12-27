@@ -262,24 +262,32 @@
       const hasChatTemplate = typeof tokenizer?.chat_template === 'string'
         ? tokenizer.chat_template.trim().length > 0
         : !!tokenizer?.chat_template;
-      const plainPrompt = hasChatTemplate ? null : buildPlainPrompt();
-      const modelInput = hasChatTemplate ? buildMessages() : plainPrompt;
-      const generationOptions = {
-        max_new_tokens:512, do_sample:true, temperature:.7, top_p:.9,
-        streamer
-      };
-      if (!hasChatTemplate) {
-        generationOptions.stop_strings = ["\nUser:", "User:"];
-      }
-      const output = await generator(modelInput, generationOptions);
-      let answer = writer.finish();
-      if (!answer && output) {
-        answer = getGeneratedText(output);
-        // Only strip a prompt echo when the pipeline returned full text.
-        if (!hasChatTemplate && generationOptions.return_full_text !== false) {
-          answer = removeEchoedPrompt(answer, plainPrompt);
+      let output;
+      let plainPrompt = null;
+      if (hasChatTemplate) {
+        // Chat models can use the text-generation pipeline and their own template.
+        output = await generator(buildMessages(), {
+          max_new_tokens:512, do_sample:true, temperature:.7, top_p:.9, streamer
+        });
+      } else {
+        // Do not call the text-generation pipeline here: in this Transformers.js
+        // version it may invoke apply_chat_template even for a plain string.
+        // Tokenize the transcript directly and call the underlying model.
+        plainPrompt = buildPlainPrompt();
+        const inputs = tokenizer(plainPrompt, { add_special_tokens:true });
+        const inputLength = inputs.input_ids.dims.at(-1);
+        output = await generator.model.generate(inputs.input_ids, {
+          max_new_tokens:512, do_sample:true, temperature:.7, top_p:.9, streamer
+        });
+        if (!writer.finish() && output) {
+          const decoded = tokenizer.batch_decode(output, { skip_special_tokens:true })[0] || '';
+          const generatedOnly = removeEchoedPrompt(decoded, plainPrompt);
+          writer.push(generatedOnly);
         }
-        answer = cleanThinking(answer);
+      }
+      let answer = writer.finish();
+      if (!answer && output && hasChatTemplate) {
+        answer = cleanThinking(getGeneratedText(output));
         target.textContent = answer;
       }
       messages.push({role:'assistant', content:answer});
