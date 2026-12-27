@@ -142,10 +142,6 @@
     } catch (e) { catalog = []; modelSelect.replaceChildren(new Option('Could not load models.txt', '')); setStatus(e.message); }
   }
   modelSearch.addEventListener('input', () => renderCatalog(modelSearch.value));
-  modelSelect.addEventListener('change', () => {
-    const m = catalog.find(x => x.id === modelSelect.value);
-    if (m) loadModel(m);
-  });
   $('loadBtn').addEventListener('click', () => {
     const custom = customModel.value.trim();
     const m = custom ? {task: 'text-generation', id: custom, label: custom} : catalog.find(x => x.id === modelSelect.value);
@@ -260,8 +256,6 @@
     reader.onload = () => {
       pendingImage = reader.result; $('previewImg').src = pendingImage;
       $('imageName').textContent = file.name; $('imagePreview').style.display = 'flex';
-      const m = catalog.find(x => x.id === modelSelect.value && x.task === 'image-text-to-text');
-      if (m && !generator) loadModel(m);
     };
     reader.readAsDataURL(file);
   });
@@ -273,9 +267,7 @@
     speedText.textContent='';
   });
   await loadCatalog();
-  // Automatically load the first lightweight model when the catalog is ready.
-  const first = catalog.find(x => x.task === 'text-generation');
-  if (first) { modelSelect.value = first.id; loadModel(first); }
+  // Models are downloaded only after the user selects one and presses Download.
 </script>
 </body>
 </html>
