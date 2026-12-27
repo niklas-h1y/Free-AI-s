@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#090d14">
+  <meta name="description" content="Run open-source language and vision models privately in your browser.">
+  <title>Free AI · Browser Chat</title>
+  <style>
+    :root{color-scheme:dark;--bg:#090d14;--panel:#111925;--panel2:#172231;--line:#263447;--text:#e8eef7;--muted:#91a0b5;--accent:#70e1bd;--accent2:#a4f3d9;--danger:#ff8e9b}
+    *{box-sizing:border-box}html,body{height:100%;margin:0}body{font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--text);overscroll-behavior:none}
+    button,input,select,textarea{font:inherit}button{cursor:pointer}button:disabled{opacity:.45;cursor:not-allowed}
+    .app{height:100dvh;max-width:980px;margin:auto;display:flex;flex-direction:column;padding:env(safe-area-inset-top) 14px env(safe-area-inset-bottom)}
+    header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 2px 12px;border-bottom:1px solid var(--line)}
+    .brand{font-weight:750;letter-spacing:.02em}.brand span{color:var(--accent)}.subtitle{font-size:12px;color:var(--muted)}
+    .controls{display:grid;grid-template-columns:1fr;gap:8px;padding:12px 0}
+    .model-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+    .search-row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+    input,select,textarea{width:100%;color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:11px;padding:10px 12px;outline:none}
+    input:focus,select:focus,textarea:focus{border-color:var(--accent)}
+    button{border:1px solid var(--line);background:var(--panel2);color:var(--text);border-radius:10px;padding:9px 13px}
+    button.primary{background:var(--accent);border-color:var(--accent);color:#082019;font-weight:700}
+    button.ghost{background:transparent}
+    .status{font-size:12px;color:var(--muted);min-height:18px;display:flex;justify-content:space-between;gap:8px}
+    .progress-wrap{height:5px;background:#1a2635;border-radius:10px;overflow:hidden;margin:5px 0 2px;display:none}
+    .progress{height:100%;width:0;background:var(--accent);transition:width .15s}
+    .chat{flex:1;min-height:0;overflow:auto;padding:14px 2px;scroll-behavior:smooth}
+    .empty{height:100%;display:grid;place-content:center;text-align:center;color:var(--muted);padding:20px}
+    .empty strong{font-size:23px;color:var(--text);margin-bottom:5px}
+    .message{max-width:88%;padding:11px 14px;margin:10px 0;border-radius:15px;white-space:pre-wrap;overflow-wrap:anywhere}
+    .message.user{margin-left:auto;background:#18382f;border:1px solid #285a4c}
+    .message.assistant{background:var(--panel);border:1px solid var(--line)}
+    .message .role{font-size:10px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);margin-bottom:4px}
+    .message img{display:block;max-width:min(100%,360px);max-height:240px;border-radius:9px;margin:6px 0}
+    .composer{padding:10px 0 12px;border-top:1px solid var(--line)}
+    .image-preview{display:none;align-items:center;gap:8px;font-size:12px;color:var(--muted);padding:0 0 8px}
+    .image-preview img{height:48px;width:48px;object-fit:cover;border-radius:8px}
+    .compose-row{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:end}
+    textarea{resize:none;min-height:46px;max-height:140px;padding:12px}
+    .actions{display:flex;gap:6px;align-items:center}
+    .foot{font-size:11px;color:var(--muted);text-align:center;padding:0 0 7px}
+    @media(min-width:700px){.app{padding-left:22px;padding-right:22px}.controls{grid-template-columns:1.4fr 1fr;align-items:center}.controls .statusbox{grid-column:1/-1}.message{max-width:78%}}
+  </style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div><div class="brand">FREE <span>AI</span></div><div class="subtitle">Private, local inference in your browser</div></div>
+    <button id="clearBtn" class="ghost" title="Clear conversation">Clear chat</button>
+  </header>
+  <section class="controls">
+    <div>
+      <div class="model-row">
+        <select id="modelSelect" aria-label="Choose a model"><option value="">Loading model list…</option></select>
+        <button id="loadBtn" class="primary">Load</button>
+      </div>
+      <div class="search-row" style="margin-top:7px">
+        <input id="modelSearch" type="search" placeholder="Filter models…" aria-label="Filter models">
+        <input id="customModel" type="text" placeholder="Custom HF model ID" aria-label="Custom Hugging Face model ID">
+      </div>
+    </div>
+    <div class="statusbox">
+      <div class="status"><span id="statusText">Fetching models.txt…</span><span id="deviceText"></span></div>
+      <div class="progress-wrap" id="progressWrap"><div class="progress" id="progressBar"></div></div>
+      <div class="status"><span id="fileText"></span><span id="speedText"></span></div>
+    </div>
+  </section>
+  <main id="chat" class="chat" aria-live="polite">
+    <div class="empty" id="emptyState"><strong>Chat with an open model</strong><span>Choose a model to download it into this browser, then start chatting.</span></div>
+  </main>
+  <section class="composer">
+    <div class="image-preview" id="imagePreview"><img id="previewImg" alt="Selected image"><span id="imageName"></span><button id="removeImage" class="ghost">Remove</button></div>
+    <div class="compose-row">
+      <textarea id="prompt" rows="1" placeholder="Message your model…" aria-label="Message"></textarea>
+      <div class="actions">
+        <input id="imageInput" type="file" accept="image/*" hidden>
+        <button id="imageBtn" class="ghost" title="Attach image" aria-label="Attach image">＋</button>
+        <button id="sendBtn" class="primary" disabled>Send</button>
+      </div>
+    </div>
+  </section>
+  <div class="foot">Models run on your device after download. First load may take a while.</div>
+</div>
+<script type="module">
+  import { pipeline, TextStreamer } from 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2';
+
+  const $ = id => document.getElementById(id);
+  const modelSelect = $('modelSelect'), modelSearch = $('modelSearch'), customModel = $('customModel');
+  const statusText = $('statusText'), progressWrap = $('progressWrap'), progressBar = $('progressBar');
+  const fileText = $('fileText'), speedText = $('speedText'), deviceText = $('deviceText');
+  const chat = $('chat'), promptBox = $('prompt'), sendBtn = $('sendBtn');
+  let catalog = [], selected = null, generator = null, tokenizer = null, busy = false;
+  let pendingImage = null, messages = [], activeModelKey = '';
+
+  const setStatus = (text) => { statusText.textContent = text; };
+  const scrollBottom = () => { chat.scrollTop = chat.scrollHeight; };
+  const escapeHtml = s => s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  function addMessage(role, text, imageData = null) {
+    $('emptyState')?.remove();
+    const el = document.createElement('div');
+    el.className = 'message ' + role;
+    const label = document.createElement('div'); label.className = 'role'; label.textContent = role;
+    el.append(label);
+    if (imageData) { const img = document.createElement('img'); img.src = imageData; img.alt = 'User attached image'; el.append(img); }
+    const body = document.createElement('div'); body.textContent = text; el.append(body);
+    chat.append(el); scrollBottom();
+    return body;
+  }
+  function cleanThinking(s) {
+    // Hide complete and still-open reasoning tags while retaining normal output.
+    return s.replace(/<think>[\s\S]*?<\/think>/gi, '').replace(/<think>[\s\S]*$/i, '').replace(/<\/?think>/gi, '');
+  }
+  function setBusy(value) {
+    busy = value; sendBtn.disabled = value || !generator;
+    $('loadBtn').disabled = value; $('imageBtn').disabled = value;
+    promptBox.disabled = value;
+  }
+  function parseCatalog(text) {
+    return text.split(/\r?\n/).map(line => line.trim()).filter(line => line && !line.startsWith('#'))
+      .map(line => { const p = line.split('|').map(x => x.trim()); return p.length >= 3 ? {task:p[0], id:p[1], label:p.slice(2).join(' | ')} : null; })
+      .filter(x => x && ['text-generation','image-text-to-text'].includes(x.task) && x.id);
+  }
+  function renderCatalog(filter = '') {
+    const current = modelSelect.value;
+    const filtered = catalog.filter(m => (m.label + ' ' + m.id + ' ' + m.task).toLowerCase().includes(filter.toLowerCase()));
+    modelSelect.replaceChildren();
+    for (const m of filtered) {
+      const o = document.createElement('option'); o.value = m.id; o.textContent = m.label + ' — ' + m.id; modelSelect.append(o);
+    }
+    if (filtered.some(m => m.id === current)) modelSelect.value = current;
+    else if (filtered.length) modelSelect.selectedIndex = 0;
+    if (!filtered.length) modelSelect.add(new Option('No matching models', ''));
+  }
+  async function loadCatalog() {
+    try {
+      const res = await fetch('./models.txt', {cache:'no-cache'});
+      if (!res.ok) throw new Error('models.txt returned HTTP ' + res.status);
+      catalog = parseCatalog(await res.text());
+      renderCatalog();
+      setStatus(catalog.length + ' models available · select to load');
+    } catch (e) { catalog = []; modelSelect.replaceChildren(new Option('Could not load models.txt', '')); setStatus(e.message); }
+  }
+  modelSearch.addEventListener('input', () => renderCatalog(modelSearch.value));
+  modelSelect.addEventListener('change', () => {
+    const m = catalog.find(x => x.id === modelSelect.value);
+    if (m) loadModel(m);
+  });
+  $('loadBtn').addEventListener('click', () => {
+    const custom = customModel.value.trim();
+    const m = custom ? {task: 'text-generation', id: custom, label: custom} : catalog.find(x => x.id === modelSelect.value);
+    if (m) loadModel(m);
+  });
+
+  async function loadModel(model) {
+    if (busy) return;
+    const key = model.task + ':' + model.id;
+    if (generator && activeModelKey === key) { selected = model; setStatus('Ready · ' + model.id); sendBtn.disabled = false; return; }
+    generator = null; tokenizer = null; selected = model; activeModelKey = key;
+    setBusy(true); progressWrap.style.display = 'block'; progressBar.style.width = '0%';
+    fileText.textContent = ''; speedText.textContent = '';
+    const gpu = !!navigator.gpu;
+    const device = gpu ? 'webgpu' : 'wasm';
+    deviceText.textContent = device.toUpperCase();
+    setStatus('Loading ' + model.id + '…');
+    try {
+      const options = {
+        device,
+        dtype: gpu ? 'q4f16' : 'q4',
+        progress_callback: p => {
+          if (p.status === 'progress') {
+            const pct = Number.isFinite(p.progress) ? p.progress : 0;
+            progressBar.style.width = Math.max(0, Math.min(100, pct)) + '%';
+            const loaded = Number(p.loaded || 0), total = Number(p.total || 0);
+            const mb = n => (n / 1048576).toFixed(1) + ' MB';
+            fileText.textContent = (p.file || p.name || 'Downloading model') + (total ? ' · ' + mb(loaded) + ' / ' + mb(total) : '');
+          } else if (p.status) { fileText.textContent = p.file || p.name || p.status; }
+        }
+      };
+      if (model.task === 'image-text-to-text') options.use_external_data_format = true;
+      const pipe = await pipeline(model.task, model.id, options);
+      generator = pipe; tokenizer = pipe.tokenizer;
+      progressBar.style.width = '100%'; setTimeout(() => { progressWrap.style.display = 'none'; }, 700);
+      setStatus('Ready · ' + model.id);
+      sendBtn.disabled = false;
+    } catch (e) {
+      setStatus('Load failed: ' + (e?.message || e));
+      fileText.textContent = 'Check the model ID, network, browser support, and model license.';
+      generator = null; activeModelKey = '';
+    } finally { setBusy(false); sendBtn.disabled = !generator; }
+  }
+
+  function buildMessages() {
+    const recent = messages.slice(-4);
+    return [{role:'system', content:'You are a helpful, accurate assistant. Keep answers clear and concise.'}, ...recent.map(m => {
+      if (m.image && selected?.task === 'image-text-to-text') {
+        return {role:m.role, content:[{type:'text', text:m.content || 'Describe this image.'}, {type:'image', image:m.image}]};
+      }
+      return {role:m.role, content:m.content};
+    })];
+  }
+  function rafWriter(target) {
+    let raw = '', queued = false;
+    const flush = () => { queued = false; target.textContent = cleanThinking(raw); scrollBottom(); };
+    return {
+      push(chunk) { raw += chunk; if (!queued) { queued = true; requestAnimationFrame(flush); } },
+      finish() { if (queued) flush(); target.textContent = cleanThinking(raw); return target.textContent; }
+    };
+  }
+  async function sendMessage() {
+    const text = promptBox.value.trim();
+    if ((!text && !pendingImage) || !generator || busy) return;
+    if (selected.task !== 'image-text-to-text' && pendingImage) { setStatus('Load an image + text model to use image attachments.'); return; }
+    const image = pendingImage;
+    messages.push({role:'user', content:text || 'What is in this image?', image});
+    addMessage('user', text || 'What is in this image?', image);
+    promptBox.value = ''; promptBox.style.height = 'auto'; pendingImage = null; $('imagePreview').style.display = 'none';
+    const target = addMessage('assistant', '');
+    setBusy(true); speedText.textContent = 'Generating…';
+    const writer = rafWriter(target);
+    let tokenCount = 0, start = performance.now(), lastUpdate = start;
+    try {
+      const streamer = new TextStreamer(tokenizer, {
+        skip_prompt:true, skip_special_tokens:true,
+        callback_function: chunk => {
+          writer.push(chunk); tokenCount++;
+          const now = performance.now();
+          if (now - lastUpdate > 350) {
+            speedText.textContent = tokenCount + ' tokens · ' + (tokenCount / Math.max((now-start)/1000, .001)).toFixed(1) + ' tok/s';
+            lastUpdate = now;
+          }
+        }
+      });
+      const output = await generator(buildMessages(), {max_new_tokens:512, do_sample:true, temperature:.7, top_p:.9, streamer});
+      let answer = writer.finish();
+      if (!answer && output) {
+        const last = Array.isArray(output) ? output[output.length-1] : output;
+        answer = last?.generated_text?.at?.(-1)?.content || last?.generated_text || '';
+        if (typeof answer !== 'string') answer = JSON.stringify(answer);
+        target.textContent = cleanThinking(answer);
+      }
+      messages.push({role:'assistant', content:answer});
+      const elapsed = (performance.now()-start)/1000;
+      speedText.textContent = tokenCount + ' tokens · ' + (tokenCount/Math.max(elapsed,.001)).toFixed(1) + ' tok/s';
+      setStatus('Ready · ' + selected.id);
+    } catch (e) {
+      target.textContent = 'Generation error: ' + (e?.message || e);
+      setStatus('Generation failed');
+    } finally { setBusy(false); sendBtn.disabled = !generator; scrollBottom(); }
+  }
+  sendBtn.addEventListener('click', sendMessage);
+  promptBox.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); } });
+  promptBox.addEventListener('input', () => { promptBox.style.height='auto'; promptBox.style.height=Math.min(promptBox.scrollHeight,140)+'px'; });
+  $('imageBtn').addEventListener('click', () => $('imageInput').click());
+  $('imageInput').addEventListener('change', e => {
+    const file = e.target.files?.[0]; if (!file) return;
+    if (!file.type.startsWith('image/')) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      pendingImage = reader.result; $('previewImg').src = pendingImage;
+      $('imageName').textContent = file.name; $('imagePreview').style.display = 'flex';
+      const m = catalog.find(x => x.id === modelSelect.value && x.task === 'image-text-to-text');
+      if (m && !generator) loadModel(m);
+    };
+    reader.readAsDataURL(file);
+  });
+  $('removeImage').addEventListener('click', () => { pendingImage=null; $('imageInput').value=''; $('imagePreview').style.display='none'; });
+  $('clearBtn').addEventListener('click', () => {
+    messages=[]; chat.replaceChildren();
+    const empty=document.createElement('div'); empty.className='empty'; empty.id='emptyState';
+    empty.innerHTML='<strong>Chat cleared</strong><span>Your loaded model stays ready.</span>'; chat.append(empty);
+    speedText.textContent='';
+  });
+  await loadCatalog();
+  // Automatically load the first lightweight model when the catalog is ready.
+  const first = catalog.find(x => x.task === 'text-generation');
+  if (first) { modelSelect.value = first.id; loadModel(first); }
+</script>
+</body>
+</html>
