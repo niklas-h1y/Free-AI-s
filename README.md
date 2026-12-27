@@ -33,7 +33,7 @@ task | model_id | display_label
 - Lines beginning with `#` and blank lines are ignored.
 - Supported tasks in the UI are `text-generation` and `image-text-to-text`.
 - Add a model only when its Hugging Face repository contains compatible ONNX weights and supports Transformers.js 4.3.2.
-- You can also enter any compatible Hugging Face model ID in the **Custom HF model ID** field and press **Load**. Custom IDs default to `text-generation`.
+- Use the **Search available models** field to filter the model library, select a result, and press **Download** to fetch it. Selecting a model does not download it automatically.\n- You can also enter any compatible Hugging Face model ID in the **Custom HF model ID** field and press **Download**. Custom IDs default to `text-generation`.
 
 The app prefers WebGPU when available and falls back to WASM. Model files are downloaded from Hugging Face on first use and cached by the browser; storage limits and cache eviction depend on the browser/device. The first download can be large.
 
