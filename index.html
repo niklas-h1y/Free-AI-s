@@ -221,8 +221,9 @@
     try {
       const streamer = new TextStreamer(tokenizer, {
         skip_prompt:true, skip_special_tokens:true,
+        token_callback_function: () => { tokenCount++; },
         callback_function: chunk => {
-          writer.push(chunk); tokenCount++;
+          writer.push(chunk);
           const now = performance.now();
           if (now - lastUpdate > 350) {
             speedText.textContent = tokenCount + ' tokens · ' + (tokenCount / Math.max((now-start)/1000, .001)).toFixed(1) + ' tok/s';
